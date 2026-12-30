@@ -103,6 +103,11 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 <h2 id="title" contenteditable="true" title="Pulsa para cambiar el título">Boda de Cristina</h2>
 <button class="primary" style="width:100%;padding:11px" onclick="toggleAdd()">Añadir invitados</button>
 <div id="addBox" style="display:none">
+<div style="background:#fdf3e2;border:1px solid #e8d9bd;border-radius:14px;padding:10px;margin:6px 0">
+<b style="font-family:Inter,system-ui;font-size:14px;color:#722f37">✍️ Añadir un invitado a mano</b>
+<input type="text" id="oneName" placeholder="Nombre y apellidos" onkeydown="if(event.key==='Enter')addOne()">
+<input type="text" id="oneGroup" placeholder="Grupo (ej. Primos)" list="groupsList" onkeydown="if(event.key==='Enter')addOne()">
+<button class="primary" style="width:100%" onclick="addOne()">Añadir invitado</button></div>
 <textarea id="newNames" rows="4" placeholder="Pega la lista: un nombre por línea, o separados por comas. Con grupo: Nombre; Grupo" style="width:100%;padding:9px;border:1px solid #d8c9b4;border-radius:8px;font-family:Inter,system-ui;font-size:14px;margin:4px 0"></textarea>
 <button style="width:100%;margin:4px 0" onclick="document.getElementById('xls').click()">📊 Subir Excel / CSV (actualiza la lista)</button>
 <input type="file" id="xls" accept=".xlsx,.xls,.csv" hidden>
@@ -317,6 +322,11 @@ function publishState(now){if(!mqttClient||!room||applyingRemote)return;
  clearTimeout(pubTimer);const send=()=>{if(mqttClient&&mqttClient.connected)
   mqttClient.publish('boda-cristina-mesas/'+room+'/estado',JSON.stringify({from:myId,ts:Date.now(),state:S}),{retain:true,qos:1})};
  if(now)send();else pubTimer=setTimeout(send,350)}
+function addOne(){const name=$('oneName').value.trim();if(!name){$('oneName').focus();return}
+ const group=$('oneGroup').value.trim()||'Sin grupo';
+ if(S.guests.some(g=>normName(g.name)===normName(name))){toast('⚠️ '+name+' ya está en la lista');return}
+ snapshot();S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group});
+ openGroups[group]=true;$('oneName').value='';render();toast('➕ '+name+' añadido a '+group);$('oneName').focus()}
 const salaParam=new URLSearchParams(location.search).get('sala');
 render();if(salaParam)joinRoom(salaParam);
 </script></body></html>
