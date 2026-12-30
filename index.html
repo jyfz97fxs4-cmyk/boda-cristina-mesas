@@ -94,7 +94,7 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 <header><h1>💒 Plano de mesas</h1><span class="sub" id="stats"></span><span style="flex:1"></span>
 <button class="no-print" onclick="addTable('round')">＋ Mesa redonda</button>
 <button class="no-print" onclick="addTable('rect')">＋ Mesa rectangular</button>
-<button class="no-print" onclick="undo()" title="Ctrl+Z">↩ Deshacer</button><button class="no-print" onclick="exportExcel()">📋 Excel con mesas</button><span class="sub" id="saved">Guardado ✓</span><button class="no-print primary" onclick="roomUI()">👥 Sala compartida</button><span class="sub" id="roomInfo" style="display:none"></span><button class="no-print" onclick="exportJSON()">Exportar</button>
+<button class="no-print" onclick="undo()" title="Ctrl+Z">↩ Deshacer</button><button class="no-print" onclick="exportExcel()">📋 Excel con mesas</button><span class="sub" id="saved">Guardado ✓</span><button class="no-print primary" onclick="roomUI()">👥 Sala compartida</button><span class="sub" id="roomInfo" style="display:none;font-weight:700;color:#722f37"></span><button class="no-print" id="copyRoom" style="display:none" onclick="copyRoomLink()">🔗 Copiar enlace de la sala</button><button class="no-print" onclick="exportJSON()">Exportar</button>
 <button class="no-print" onclick="document.getElementById('imp').click()">Importar</button>
 <input type="file" id="imp" accept=".json" hidden>
 <button class="no-print" onclick="window.print()">Imprimir</button><a href="invitados-prueba.xlsx" download><button class="no-print">📊 Excel de prueba (30)</button></a></header>
@@ -131,6 +131,14 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 <button style="width:100%;padding:13px;margin:8px 0" onclick="joinRoom(document.getElementById('roomCode').value)">Entrar con el código</button>
 <button style="width:100%;padding:11px" onclick="document.getElementById('roomBox').style.display='none'">Cerrar</button>
 <p style="font-family:Inter,system-ui;font-size:12px;color:#a08b74">El código es la llave: compártelo solo con quien quieras que edite el plano.</p>
+</div></div>
+<div id="codeBox" style="display:none;position:fixed;inset:0;background:rgba(58,46,42,.5);z-index:41;place-items:center">
+<div style="background:#fffdf8;border-radius:20px;padding:28px;max-width:420px;margin:16px;box-shadow:0 24px 60px rgba(0,0,0,.3);text-align:center">
+<div style="font-size:40px">👥</div><h3 style="margin:6px 0;font-size:23px;color:#722f37">Tu sala está creada</h3>
+<p style="font-family:Inter,system-ui;font-size:14px;color:#6b5847">Pásale este código a Cristina. También queda fijo arriba en la web, junto al botón de copiar el enlace.</p>
+<div id="bigCode" style="font-family:Inter,system-ui;font-size:34px;font-weight:800;letter-spacing:2px;color:#722f37;background:#fdf3e2;border:2px dashed #c9a227;border-radius:16px;padding:16px;margin:14px 0"></div>
+<button class="primary" style="width:100%;padding:13px;margin:6px 0" onclick="copyRoomLink()">🔗 Copiar enlace de la sala</button>
+<button style="width:100%;padding:12px" onclick="document.getElementById('codeBox').style.display='none'">Entendido</button>
 </div></div>
 <div id="syncBox" style="display:none;position:fixed;inset:0;background:rgba(58,46,42,.5);z-index:40;place-items:center">
 <div style="background:#fffdf8;border-radius:20px;padding:26px;max-width:460px;margin:16px;box-shadow:0 24px 60px rgba(0,0,0,.3);max-height:85vh;overflow:auto">
@@ -305,18 +313,18 @@ function createRoom(){const code='CRISTINA-'+Math.floor(1000+Math.random()*9000)
 function joinRoom(code,created){code=(code||'').trim().toUpperCase();if(!code){toast('Escribe el código de la sala');return}
  room=code;$('roomBox').style.display='none';
  history.replaceState(null,'','?sala='+encodeURIComponent(code));
- $('roomInfo').style.display='';$('roomInfo').textContent='👥 Sala '+code+' · conectando…';
+ $('roomInfo').style.display='';$('copyRoom').style.display='';$('roomInfo').textContent='👥 Sala: '+code+' · conectando…';
  if(mqttClient)mqttClient.end(true);
  mqttClient=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'boda-'+myId,clean:true});
  const topic='boda-cristina-mesas/'+code+'/estado';
- mqttClient.on('connect',()=>{mqttClient.subscribe(topic);$('roomInfo').textContent='👥 Sala '+code+' · en vivo';
-  toast(created?'👥 Sala creada: '+code+'. Pásale el código a Cristina':'👥 Dentro de la sala '+code);
+ mqttClient.on('connect',()=>{mqttClient.subscribe(topic);$('roomInfo').textContent='👥 Sala: '+code+' · en vivo';
+  if(created)showRoomCode(code);else toast('👥 Dentro de la sala '+code);
   if(created)publishState(true)});
  mqttClient.on('message',(t,payload)=>{try{const msg=JSON.parse(payload.toString());
   if(msg.from===myId||!msg.state)return;
   applyingRemote=true;S=msg.state;sel=null;render();applyingRemote=false;
   toast('🔄 Plano actualizado por otra persona')}catch(e){}});
- mqttClient.on('error',()=>{$('roomInfo').textContent='👥 Sala '+code+' · sin conexión'})}
+ mqttClient.on('error',()=>{$('roomInfo').textContent='👥 Sala: '+code+' · sin conexión'})}
 let pubTimer=null;
 function publishState(now){if(!mqttClient||!room||applyingRemote)return;
  clearTimeout(pubTimer);const send=()=>{if(mqttClient&&mqttClient.connected)
@@ -327,6 +335,10 @@ function addOne(){const name=$('oneName').value.trim();if(!name){$('oneName').fo
  if(S.guests.some(g=>normName(g.name)===normName(name))){toast('⚠️ '+name+' ya está en la lista');return}
  snapshot();S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group});
  openGroups[group]=true;$('oneName').value='';render();toast('➕ '+name+' añadido a '+group);$('oneName').focus()}
+function showRoomCode(code){$('bigCode').textContent=code;$('codeBox').style.display='grid'}
+function copyRoomLink(){const url=location.origin+location.pathname+'?sala='+encodeURIComponent(room||'');
+ if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('🔗 Enlace copiado: '+url));
+ else prompt('Copia el enlace de la sala:',url)}
 const salaParam=new URLSearchParams(location.search).get('sala');
 render();if(salaParam)joinRoom(salaParam);
 </script></body></html>
