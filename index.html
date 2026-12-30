@@ -86,11 +86,18 @@ body.dragging .seat.empty{animation:pulse 1s infinite;border-color:#7a1f2b}
 <button class="primary" style="width:100%" onclick="addGuests()">Añadir</button></div>
 <input type="text" id="search" placeholder="Buscar invitado…" oninput="renderSide()">
 <div id="progress"><div id="progressBar"></div></div><div class="tabs"><button id="tabNot" class="on" onclick="setTab(false)">Sin sentar</button><button id="tabAll" onclick="setTab(true)">Todos</button></div>
-<div id="groups"></div>
+<div id="groups"></div><button id="clearBtn" style="width:100%;margin-top:16px;color:#b00020;border-color:#e5a3ad" onclick="askClear()">🗑 Vaciar la lista de invitados</button>
 </aside>
 <main id="boardWrap"><div id="board"></div>
 <div id="toolbar"></div><div id="picker"><input id="pickerSearch" placeholder="Buscar invitado…" oninput="renderPicker()"><div id="pickerList"></div></div>
-<div id="zoom"><button onclick="zoomBy(-.1)">−</button><button onclick="zoomBy(.1)">＋</button></div><div id="toast"></div><div id="hint">Arrastra las mesas para moverlas · arrastra un invitado a un asiento, o pulsa el asiento y elige · pulsa un asiento ocupado para liberar · todo se guarda en este navegador</div>
+<div id="zoom"><button onclick="zoomBy(-.1)">−</button><button onclick="zoomBy(.1)">＋</button></div><div id="toast"></div>
+<div id="confirmBox" style="display:none;position:fixed;inset:0;background:rgba(40,20,20,.55);z-index:40;place-items:center">
+<div style="background:#fff;border-radius:18px;padding:26px;max-width:380px;margin:16px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)">
+<div style="font-size:44px">⚠️</div><h3 style="margin:8px 0;font-size:22px">¿Vaciar todos los invitados?</h3>
+<p style="font-family:Inter,system-ui;font-size:14px;color:#6b5847">Se borrarán <b id="clearCount"></b> invitados y quedarán todas las mesas vacías. Esta acción no se puede deshacer.</p>
+<button onclick="closeClear()" style="width:100%;padding:13px;margin:6px 0;font-size:15px">No, cancelar</button>
+<button onclick="doClear()" style="width:100%;padding:15px;margin:6px 0;font-size:16px;font-weight:700;background:#b00020;color:#fff;border:2px solid #7a0016;border-radius:10px">SÍ, VACIAR LA LISTA</button>
+</div></div><div id="hint">Arrastra las mesas para moverlas · arrastra un invitado a un asiento, o pulsa el asiento y elige · pulsa un asiento ocupado para liberar · todo se guarda en este navegador</div>
 </main></div>
 <script>
 const COLORS=['#1f6f6b','#7a1f2b','#3f5f8a','#8a5a1f','#5b4a8a','#2e7d4f','#a03a5c','#546e7a'];
@@ -206,5 +213,9 @@ function celebrate(){toast('🎉 ¡Todos los invitados están sentados!');
 document.addEventListener('dragstart',()=>document.body.classList.add('dragging'));
 document.addEventListener('dragend',()=>document.body.classList.remove('dragging'));
 document.addEventListener('drop',()=>document.body.classList.remove('dragging'));
+function askClear(){if(!S.guests.length){toast('La lista ya está vacía');return}
+ $('clearCount').textContent=S.guests.length;$('confirmBox').style.display='grid'}
+function closeClear(){$('confirmBox').style.display='none'}
+function doClear(){S.guests=[];S.tables.forEach(t=>t.assign=[]);closeClear();render();toast('🗑 Lista de invitados vaciada')}
 render();
 </script></body></html>
