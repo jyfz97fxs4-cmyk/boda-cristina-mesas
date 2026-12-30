@@ -1,4 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <title>Plano de mesas · Boda de Cristina</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#3d2c2c;background:#f7f2ea}
@@ -28,9 +29,21 @@ button:hover{background:#f3e9d8}.primary{background:#7a1f2b;color:#fff;border-co
 .seat.empty{background:#fff;color:#c9b696}.seat .sname{position:absolute;top:46px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:400;color:#5c4a3a;white-space:nowrap}
 #toolbar{position:absolute;top:12px;right:12px;background:#fffdf8;border:1px solid #e4d8c8;border-radius:12px;padding:10px;display:none;gap:6px;align-items:center;flex-wrap:wrap;max-width:520px;box-shadow:0 6px 24px rgba(80,55,30,.15);z-index:5}
 #toolbar.show{display:flex}#toolbar input{font-family:system-ui;padding:7px;border:1px solid #d8c9b4;border-radius:8px;width:150px}
+#picker{position:absolute;background:#fffdf8;border:1px solid #e4d8c8;border-radius:12px;padding:10px;width:290px;box-shadow:0 10px 30px rgba(80,55,30,.2);z-index:9;display:none}
+#picker input{width:100%;padding:9px;border:1px solid #d8c9b4;border-radius:8px;font-family:system-ui;font-size:14px}
+#pickerList{max-height:300px;overflow:auto;margin-top:8px}
+.pick{display:flex;gap:8px;align-items:center;font-family:system-ui;font-size:14px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.pick:hover{background:#f3e9d8}.pick .ini{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.pick small{color:#8a7663;margin-left:auto}
 #hint{position:absolute;bottom:12px;left:12px;font-family:system-ui;font-size:12px;color:#8a7663;background:rgba(255,253,248,.9);padding:8px 11px;border-radius:10px;z-index:5}
 @media(max-width:820px){#layout{flex-direction:column;height:auto}#side{width:100%}#boardWrap{height:70vh}}
-@media print{#side,header .no-print,#toolbar,#hint{display:none}#layout{height:auto}#boardWrap{overflow:visible}}
+@media print{#side,header .no-print,#toolbar,#picker{position:absolute;background:#fffdf8;border:1px solid #e4d8c8;border-radius:12px;padding:10px;width:290px;box-shadow:0 10px 30px rgba(80,55,30,.2);z-index:9;display:none}
+#picker input{width:100%;padding:9px;border:1px solid #d8c9b4;border-radius:8px;font-family:system-ui;font-size:14px}
+#pickerList{max-height:300px;overflow:auto;margin-top:8px}
+.pick{display:flex;gap:8px;align-items:center;font-family:system-ui;font-size:14px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.pick:hover{background:#f3e9d8}.pick .ini{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.pick small{color:#8a7663;margin-left:auto}
+#hint{display:none}#layout{height:auto}#boardWrap{overflow:visible}}
 </style></head><body>
 <header><h1>💒 Plano de mesas</h1><span class="sub" id="stats"></span><span style="flex:1"></span>
 <button class="no-print" onclick="addTable('round')">＋ Mesa redonda</button>
@@ -44,7 +57,10 @@ button:hover{background:#f3e9d8}.primary{background:#7a1f2b;color:#fff;border-co
 <h2 id="title" contenteditable="true" title="Pulsa para cambiar el título">Boda de Cristina</h2>
 <button class="primary" style="width:100%;padding:11px" onclick="toggleAdd()">Añadir invitados</button>
 <div id="addBox" style="display:none">
-<input type="text" id="newNames" placeholder="Nombres, separados por comas">
+<textarea id="newNames" rows="4" placeholder="Pega la lista: un nombre por línea, o separados por comas. Con grupo: Nombre; Grupo" style="width:100%;padding:9px;border:1px solid #d8c9b4;border-radius:8px;font-family:system-ui;font-size:14px;margin:4px 0"></textarea>
+<button style="width:100%;margin:4px 0" onclick="document.getElementById('xls').click()">📊 Importar Excel / CSV</button>
+<input type="file" id="xls" accept=".xlsx,.xls,.csv" hidden>
+<p style="font-family:system-ui;font-size:12px;color:#8a7663;margin:4px 0">Excel: primera columna nombre, segunda grupo (opcional). Se salta la cabecera si la hay.</p>
 <input type="text" id="newGroup" placeholder="Grupo (ej. Primos de Cristina)" list="groupsList"><datalist id="groupsList"></datalist>
 <button class="primary" style="width:100%" onclick="addGuests()">Añadir</button></div>
 <input type="text" id="search" placeholder="Buscar invitado…" oninput="renderSide()">
@@ -52,7 +68,7 @@ button:hover{background:#f3e9d8}.primary{background:#7a1f2b;color:#fff;border-co
 <div id="groups"></div>
 </aside>
 <main id="boardWrap"><div id="board"></div>
-<div id="toolbar"></div>
+<div id="toolbar"></div><div id="picker"><input id="pickerSearch" placeholder="Buscar invitado…" oninput="renderPicker()"><div id="pickerList"></div></div>
 <div id="hint">Arrastra las mesas para moverlas · arrastra un invitado a un asiento, o pulsa el asiento y elige · pulsa un asiento ocupado para liberar · todo se guarda en este navegador</div>
 </main></div>
 <script>
@@ -121,13 +137,18 @@ function dragTable(e){if(e.target.classList.contains('seat'))return;const el=e.c
 function dropSeat(e,tid,i){e.preventDefault();const gid=e.dataTransfer.getData('text/plain');assign(gid,tid,i)}
 function assign(gid,tid,i){S.tables.forEach(t=>{t.assign=(t.assign||[]).map(v=>v===gid?null:v)});
  const t=S.tables.find(v=>v.id===tid);t.assign[i]=gid;render()}
+let pickTarget=null;
 function clickSeat(e,tid,i){e.stopPropagation();const t=S.tables.find(v=>v.id===tid);t.assign=t.assign||[];
  if(t.assign[i]){if(confirm('¿Liberar este asiento?')){t.assign[i]=null;render()}return}
- const seated=seatedIds(),free=S.guests.filter(g=>!seated.has(g.id));
- if(!free.length){alert('No quedan invitados sin sentar. Añade invitados en el panel de la izquierda.');return}
- const names=free.map((g,n)=>(n+1)+'. '+g.name+' ('+g.group+')').join('\n');
- const pick=prompt('Elige invitado por número:\n'+names);
- const g=free[parseInt(pick)-1];if(g)assign(g.id,tid,i)}
+ pickTarget={tid,i};const pk=$('picker');pk.style.display='block';
+ pk.style.left=Math.min(e.clientX-40,innerWidth-310)+'px';pk.style.top=(e.clientY+14)+'px';
+ $('pickerSearch').value='';renderPicker();$('pickerSearch').focus()}
+function renderPicker(){const q=$('pickerSearch').value.toLowerCase(),seated=seatedIds();
+ const free=S.guests.filter(g=>!seated.has(g.id)&&g.name.toLowerCase().includes(q));
+ $('pickerList').innerHTML=free.length?free.map(g=>'<div class="pick" onclick="pickGuest(\''+g.id+'\')"><span class="ini" style="background:'+gcolor(g.group)+'">'+ini(g.name)+'</span>'+g.name+'<small>'+g.group+'</small></div>').join('')
+ :'<p style="font-family:system-ui;font-size:13px;color:#8a7663;padding:6px">Sin invitados sin sentar'+(q?' con ese nombre':'')+'.</p>'}
+function pickGuest(gid){$('picker').style.display='none';if(pickTarget)assign(gid,pickTarget.tid,pickTarget.i)}
+document.addEventListener('click',e=>{if(!$('picker').contains(e.target))$('picker').style.display='none'});
 function addTable(shape){const id=Date.now();S.tables.push({id,name:'Mesa '+(S.tables.length+1),shape,x:300+Math.random()*400,y:200+Math.random()*300,seats:shape==='round'?8:10,rot:0,assign:[]});sel=id;render()}
 function cur(){return S.tables.find(v=>v.id===sel)}
 function renameTable(v){cur().name=v;render()}
@@ -136,10 +157,20 @@ function turnTable(){const t=cur();t.rot=((t.rot||0)+90)%360;render()}
 function copyTable(){const t=cur(),c=JSON.parse(JSON.stringify(t));c.id=Date.now();c.name=t.name+' (copia)';c.x+=60;c.y+=60;c.assign=[];S.tables.push(c);sel=c.id;render()}
 function delTable(){if(confirm('¿Eliminar esta mesa? Sus invitados quedarán sin sentar.')){S.tables=S.tables.filter(v=>v.id!==sel);sel=null;render()}}
 function toggleAdd(){$('addBox').style.display=$('addBox').style.display==='none'?'block':'none'}
-function addGuests(){const names=$('newNames').value.split(',').map(s=>s.trim()).filter(Boolean);
- const group=$('newGroup').value.trim()||'Sin grupo';
- names.forEach(name=>S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group}));
+function addGuests(){const group=$('newGroup').value.trim()||'Sin grupo';
+ const lines=$('newNames').value.split(/\n|,/).map(x=>x.trim()).filter(Boolean);
+ lines.forEach(line=>{const[name,gr]=line.split(';').map(x=>x.trim());
+  if(name)S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group:gr||group})});
  openGroups[group]=true;$('newNames').value='';render()}
+$('xls').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const wb=XLSX.read(await f.arrayBuffer());const ws=wb.Sheets[wb.SheetNames[0]];
+ const rows=XLSX.utils.sheet_to_json(ws,{header:1}).filter(r=>r&&String(r[0]||'').trim());
+ if(rows.length&&/nombre|invitado|name/i.test(String(rows[0][0])))rows.shift();
+ let n=0;rows.forEach(r=>{const name=String(r[0]).trim(),group=String(r[1]||$('newGroup').value.trim()||'Sin grupo').trim();
+  S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group});openGroups[group]=true;n++});
+ render();alert('Importados '+n+' invitados desde '+f.name+'. Ya puedes sentarlos pulsando un asiento.');
+ }catch(err){alert('No he podido leer ese archivo. Prueba con .xlsx o .csv con el nombre en la primera columna.')}
+ e.target.value=''};
 function delGuest(id){S.guests=S.guests.filter(g=>g.id!==id);S.tables.forEach(t=>t.assign=(t.assign||[]).map(v=>v===id?null:v));render()}
 function setTab(all){showAll=all;$('tabAll').className=all?'on':'';$('tabNot').className=all?'':'on';renderSide()}
 function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='plano-mesas-boda.json';a.click()}
