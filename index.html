@@ -93,7 +93,7 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 <header><h1>💒 Plano de mesas</h1><span class="sub" id="stats"></span><span style="flex:1"></span>
 <button class="no-print" onclick="addTable('round')">＋ Mesa redonda</button>
 <button class="no-print" onclick="addTable('rect')">＋ Mesa rectangular</button>
-<button class="no-print" onclick="exportJSON()">Exportar</button>
+<button class="no-print" onclick="undo()" title="Ctrl+Z">↩ Deshacer</button><button class="no-print" onclick="exportExcel()">📋 Excel con mesas</button><span class="sub" id="saved">Guardado ✓</span><button class="no-print" onclick="exportJSON()">Exportar</button>
 <button class="no-print" onclick="document.getElementById('imp').click()">Importar</button>
 <input type="file" id="imp" accept=".json" hidden>
 <button class="no-print" onclick="window.print()">Imprimir</button><a href="invitados-prueba.xlsx" download><button class="no-print">📊 Excel de prueba (30)</button></a></header>
@@ -114,7 +114,7 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 </aside>
 <main id="boardWrap"><div id="board"></div>
 <div id="toolbar"></div><div id="picker"><input id="pickerSearch" placeholder="Buscar invitado…" oninput="renderPicker()"><div id="pickerList"></div></div>
-<div id="zoom"><button onclick="zoomBy(-.1)">−</button><button onclick="zoomBy(.1)">＋</button></div><div id="toast"></div>
+<div id="zoom"><button onclick="fitZoom()" title="Ver todo" style="width:auto;border-radius:99px;padding:0 14px;font-size:13px">Ver todo</button><button onclick="zoomBy(-.1)">−</button><button onclick="zoomBy(.1)">＋</button></div><div id="toast"></div>
 <div id="syncBox" style="display:none;position:fixed;inset:0;background:rgba(58,46,42,.5);z-index:40;place-items:center">
 <div style="background:#fffdf8;border-radius:20px;padding:26px;max-width:460px;margin:16px;box-shadow:0 24px 60px rgba(0,0,0,.3);max-height:85vh;overflow:auto">
 <h3 style="margin:0 0 6px;font-size:23px;color:#722f37">🔄 Lista actualizada</h3><div id="syncBody"></div>
@@ -126,7 +126,7 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 <p style="font-family:Inter,system-ui;font-size:14px;color:#6b5847">Se borrarán <b id="clearCount"></b> invitados y quedarán todas las mesas vacías. Esta acción no se puede deshacer.</p>
 <button onclick="closeClear()" style="width:100%;padding:13px;margin:6px 0;font-size:15px">No, cancelar</button>
 <button onclick="doClear()" style="width:100%;padding:15px;margin:6px 0;font-size:16px;font-weight:700;background:#b00020;color:#fff;border:2px solid #7a0016;border-radius:10px">SÍ, VACIAR LA LISTA</button>
-</div></div><div id="hint">Arrastra las mesas para moverlas · arrastra un invitado a un asiento, o pulsa el asiento y elige · pulsa un asiento ocupado para liberar · todo se guarda en este navegador</div>
+</div></div><div id="hint">Arrastra las mesas para moverlas · arrastra un invitado a un asiento o a la mesa · pulsa un asiento y elige con el buscador · pulsa un ocupado y luego otro para mover/intercambiar · todo se guarda en este navegador</div>
 </main></div>
 <script>
 const COLORS=['#1f6f6b','#7a1f2b','#3f5f8a','#8a5a1f','#5b4a8a','#2e7d4f','#a03a5c','#546e7a'];
@@ -137,7 +137,10 @@ let S=JSON.parse(localStorage.getItem('bodaCristina')||'null')||{title:'Boda de 
 {id:4,name:'Mesa 3',shape:'round',x:940,y:360,seats:8,rot:0}]};
 let sel=null,showAll=false,openGroups={};
 const $=id=>document.getElementById(id);
-function save(){localStorage.setItem('bodaCristina',JSON.stringify(S))}
+let undoStack=[];function snapshot(){undoStack.push(JSON.stringify(S));if(undoStack.length>40)undoStack.shift()}
+function undo(){const prev=undoStack.pop();if(!prev){toast('Nada que deshacer');return}S=JSON.parse(prev);sel=null;render();toast('↩ Deshecho')}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}if(e.key==='Escape'){$('picker').style.display='none';closeClear()}});
+function save(){localStorage.setItem('bodaCristina',JSON.stringify(S));const el=$('saved');if(el){el.textContent='Guardando…';clearTimeout(window._sv);window._sv=setTimeout(()=>el.textContent='Guardado ✓',450)}}
 function ini(n){return n.trim().split(/\s+/).slice(0,2).map(w=>w[0].toUpperCase()).join('')}
 function gcolor(g){let h=0;for(const c of g)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
 function seatedIds(){return new Set(S.tables.flatMap(t=>t.assign||[]).filter(Boolean))}
@@ -192,11 +195,12 @@ function dragTable(e){if(e.target.classList.contains('seat'))return;const el=e.c
  function up(){removeEventListener('pointermove',mv);removeEventListener('pointerup',up);save()}
  addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function dropSeat(e,tid,i){e.preventDefault();const gid=e.dataTransfer.getData('text/plain');assign(gid,tid,i)}
-function assign(gid,tid,i){S.tables.forEach(t=>{t.assign=(t.assign||[]).map(v=>v===gid?null:v)});
+function assign(gid,tid,i){snapshot();S.tables.forEach(t=>{t.assign=(t.assign||[]).map(v=>v===gid?null:v)});
  const t=S.tables.find(v=>v.id===tid);t.assign[i]=gid;render();const g=S.guests.find(v=>v.id===gid);if(g)toast('💺 '+g.name+' sentado en '+t.name)}
-let pickTarget=null;
+let pickTarget=null,moveFrom=null;
 function clickSeat(e,tid,i){e.stopPropagation();const t=S.tables.find(v=>v.id===tid);t.assign=t.assign||[];
- if(t.assign[i]){if(confirm('¿Liberar este asiento?')){t.assign[i]=null;render()}return}
+ if(moveFrom){snapshot();const mt=S.tables.find(v=>v.id===moveFrom.tid);const tmp=t.assign[i]||null;t.assign[i]=mt.assign[moveFrom.i];mt.assign[moveFrom.i]=tmp;moveFrom=null;render();toast(tmp?'🔀 Invitados intercambiados':'💺 Invitado movido');return}
+ if(t.assign[i]){moveFrom={tid,i};toast('Pulsa otro asiento para mover/intercambiar, o pulsa este otra vez para liberar');setTimeout(()=>{if(moveFrom&&moveFrom.tid===tid&&moveFrom.i===i){moveFrom=null;if(confirm('¿Liberar este asiento?')){snapshot();t.assign[i]=null;render()}}},2600);return}
  pickTarget={tid,i};const pk=$('picker');pk.style.display='block';
  pk.style.left=Math.min(e.clientX-40,innerWidth-310)+'px';pk.style.top=(e.clientY+14)+'px';
  $('pickerSearch').value='';renderPicker();$('pickerSearch').focus()}
@@ -206,7 +210,7 @@ function renderPicker(){const q=$('pickerSearch').value.toLowerCase(),seated=sea
  :'<p style="font-family:Inter,system-ui;font-size:13px;color:#8a7663;padding:6px">Sin invitados sin sentar'+(q?' con ese nombre':'')+'.</p>'}
 function pickGuest(gid){$('picker').style.display='none';if(pickTarget)assign(gid,pickTarget.tid,pickTarget.i)}
 document.addEventListener('click',e=>{if(!$('picker').contains(e.target))$('picker').style.display='none'});
-function addTable(shape){const id=Date.now();S.tables.push({id,name:'Mesa '+(S.tables.length+1),shape,x:300+Math.random()*400,y:200+Math.random()*300,seats:shape==='round'?8:10,rot:0,assign:[]});sel=id;render()}
+function addTable(shape){snapshot();const id=Date.now();S.tables.push({id,name:'Mesa '+(S.tables.length+1),shape,x:300+Math.random()*400,y:200+Math.random()*300,seats:shape==='round'?8:10,rot:0,assign:[]});sel=id;render()}
 function cur(){return S.tables.find(v=>v.id===sel)}
 function renameTable(v){cur().name=v;render()}
 function chgSeats(d){const t=cur();t.seats=Math.max(2,Math.min(40,t.seats+d));t.assign=(t.assign||[]).slice(0,t.seats);render()}
@@ -220,7 +224,7 @@ function addGuests(){const group=$('newGroup').value.trim()||'Sin grupo';
   if(name)S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group:gr||group})});
  openGroups[group]=true;$('newNames').value='';render()}
 function normName(n){return n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim()}
-function syncGuests(rows,source){
+function syncGuests(rows,source){snapshot();
  const incoming=new Map();rows.forEach(r=>incoming.set(normName(r.name),r));
  const before=new Map(S.guests.map(g=>[normName(g.name),g]));
  const removed=S.guests.filter(g=>!incoming.has(normName(g.name)));
@@ -248,7 +252,7 @@ $('xls').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  syncGuests(rows.map(r=>({name:String(r[0]).trim(),group:String(r[1]||$('newGroup').value.trim()||'Sin grupo').trim()})),f.name);
  }catch(err){alert('No he podido leer ese archivo. Prueba con .xlsx o .csv con el nombre en la primera columna.')}
  e.target.value=''};
-function delGuest(id){S.guests=S.guests.filter(g=>g.id!==id);S.tables.forEach(t=>t.assign=(t.assign||[]).map(v=>v===id?null:v));render()}
+function delGuest(id){snapshot();S.guests=S.guests.filter(g=>g.id!==id);S.tables.forEach(t=>t.assign=(t.assign||[]).map(v=>v===id?null:v));render()}
 function setTab(all){showAll=all;$('tabAll').className=all?'on':'';$('tabNot').className=all?'':'on';renderSide()}
 function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='plano-mesas-boda.json';a.click()}
 $('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(txt=>{S=JSON.parse(txt);sel=null;render()})};
@@ -265,6 +269,17 @@ document.addEventListener('drop',()=>document.body.classList.remove('dragging'))
 function askClear(){if(!S.guests.length){toast('La lista ya está vacía');return}
  $('clearCount').textContent=S.guests.length;$('confirmBox').style.display='grid'}
 function closeClear(){$('confirmBox').style.display='none'}
-function doClear(){S.guests=[];S.tables.forEach(t=>t.assign=[]);closeClear();render();toast('🗑 Lista de invitados vaciada')}
+function doClear(){snapshot();S.guests=[];S.tables.forEach(t=>t.assign=[]);closeClear();render();toast('🗑 Lista de invitados vaciada')}
+function dropTable(e,tid){e.preventDefault();const gid=e.dataTransfer.getData('text/plain');const t=S.tables.find(v=>v.id===tid);t.assign=t.assign||[];
+ const i=t.assign.findIndex((v,idx)=>idx<t.seats&&!v);const free=i===-1?(t.assign.length<t.seats?t.assign.length:-1):i;
+ if(free===-1){toast('⚠️ '+t.name+' está completa');return}assign(gid,tid,free)}
+function fitZoom(){const wrap=$('boardWrap');zoom=Math.min(wrap.clientWidth/1500,wrap.clientHeight/950,1);$('board').style.transform='scale('+zoom+')';$('board').style.transformOrigin='0 0';wrap.scrollTo(0,0)}
+function exportExcel(){const rows=[['Nombre','Grupo','Mesa','Asiento']];
+ S.guests.forEach(g=>{let mesa='Sin sentar',asiento='';
+  S.tables.forEach(t=>{const i=(t.assign||[]).indexOf(g.id);if(i>-1){mesa=t.name;asiento=i+1}});
+  rows.push([g.name,g.group,mesa,asiento])});
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:26},{wch:24},{wch:20},{wch:10}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Invitados y mesas');
+ XLSX.writeFile(wb,'invitados-y-mesas-boda.xlsx');toast('📋 Excel con mesas descargado')}
 render();
 </script></body></html>
