@@ -21,7 +21,7 @@ button:hover{background:#f3e9d8}.primary{background:#7a1f2b;color:#fff;border-co
 .guest.seated{opacity:.55}.guest .ini{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
 .guest .del{margin-left:auto;border:0;background:none;color:#b09a80;padding:2px 6px}
 #boardWrap{flex:1;overflow:auto;position:relative;background:#fbf7ef;background-image:radial-gradient(#ddd0ba 1.2px,transparent 1.3px);background-size:26px 26px}
-#board{position:relative;width:2400px;height:1600px}
+#board{position:relative;width:4200px;height:3000px}
 .table{position:absolute;cursor:move;user-select:none}
 .tbody{position:absolute;inset:44px;border:2px solid #7a1f2b;background:#fffdf8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px}
 .table.round .tbody{border-radius:50%}.table.rect .tbody{border-radius:14px}
@@ -120,7 +120,7 @@ button{border-radius:99px;padding:8px 15px;border-color:#dcc7a3;background:#fffd
 </aside>
 <main id="boardWrap"><div id="board"></div>
 <div id="toolbar"></div><div id="picker"><input id="pickerSearch" placeholder="Buscar invitado…" oninput="renderPicker()"><div id="pickerList"></div></div>
-<div id="zoom"><button onclick="fitZoom()" title="Ver todo" style="width:auto;border-radius:99px;padding:0 14px;font-size:13px">Ver todo</button><button onclick="zoomBy(-.1)">−</button><button onclick="zoomBy(.1)">＋</button></div><div id="toast"></div>
+<div id="zoom" style="align-items:center;background:rgba(255,253,248,.95);border:1px solid #e8d9bd;border-radius:99px;padding:6px 10px"><button onclick="fitZoom()" title="Ver todo" style="width:auto;border-radius:99px;padding:0 14px;font-size:13px">Ver todo</button><button onclick="zoomBy(-.1)">−</button><input type="range" id="zoomRange" min="25" max="200" value="100" style="width:110px" oninput="setZoom(this.value/100)"><button onclick="zoomBy(.1)">＋</button><span id="zoomPct" style="font-family:Inter,system-ui;font-size:13px;min-width:44px;text-align:center">100%</span></div><div id="toast"></div>
 <div id="roomBox" style="display:none;position:fixed;inset:0;background:rgba(58,46,42,.5);z-index:40;place-items:center">
 <div style="background:#fffdf8;border-radius:20px;padding:26px;max-width:420px;margin:16px;box-shadow:0 24px 60px rgba(0,0,0,.3);text-align:center">
 <h3 style="margin:0 0 6px;font-size:23px;color:#722f37">👥 Sala compartida</h3>
@@ -282,7 +282,7 @@ function setTab(all){showAll=all;$('tabAll').className=all?'on':'';$('tabNot').c
 function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='plano-mesas-boda.json';a.click()}
 $('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(txt=>{S=JSON.parse(txt);sel=null;render()})};
 $('title').onblur=()=>{S.title=$('title').textContent.trim()||'Boda de Cristina';document.title='Plano de mesas · '+S.title;save()};
-let zoom=1;function zoomBy(d){zoom=Math.max(.4,Math.min(1.6,zoom+d));$('board').style.transform='scale('+zoom+')';$('board').style.transformOrigin='0 0'}
+let zoom=1;function setZoom(z){zoom=Math.max(.25,Math.min(2,z));$('board').style.transform='scale('+zoom+')';$('board').style.transformOrigin='0 0';$('zoomRange').value=Math.round(zoom*100);$('zoomPct').textContent=Math.round(zoom*100)+'%'}function zoomBy(d){setZoom(zoom+d)}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
 function celebrate(){toast('🎉 ¡Todos los invitados están sentados!');
  for(let i=0;i<90;i++){const c=document.createElement('div');c.className='confetti';
@@ -298,7 +298,9 @@ function doClear(){snapshot();S.guests=[];S.tables.forEach(t=>t.assign=[]);close
 function dropTable(e,tid){e.preventDefault();const gid=e.dataTransfer.getData('text/plain');const t=S.tables.find(v=>v.id===tid);t.assign=t.assign||[];
  const i=t.assign.findIndex((v,idx)=>idx<t.seats&&!v);const free=i===-1?(t.assign.length<t.seats?t.assign.length:-1):i;
  if(free===-1){toast('⚠️ '+t.name+' está completa');return}assign(gid,tid,free)}
-function fitZoom(){const wrap=$('boardWrap');zoom=Math.min(wrap.clientWidth/1500,wrap.clientHeight/950,1);$('board').style.transform='scale('+zoom+')';$('board').style.transformOrigin='0 0';wrap.scrollTo(0,0)}
+function fitZoom(){const wrap=$('boardWrap');let maxX=900,maxY=700;
+ S.tables.forEach(t=>{maxX=Math.max(maxX,t.x+360);maxY=Math.max(maxY,t.y+340)});
+ setZoom(Math.min(wrap.clientWidth/maxX,wrap.clientHeight/maxY,1.2));wrap.scrollTo(0,0)}
 function exportExcel(){const rows=[['Nombre','Grupo','Mesa','Asiento']];
  S.guests.forEach(g=>{let mesa='Sin sentar',asiento='';
   S.tables.forEach(t=>{const i=(t.assign||[]).indexOf(g.id);if(i>-1){mesa=t.name;asiento=i+1}});
