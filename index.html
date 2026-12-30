@@ -1,0 +1,149 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plano de mesas · Boda de Cristina</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#3d2c2c;background:#f7f2ea}
+header{display:flex;gap:10px;align-items:center;padding:10px 16px;background:#fffaf2;border-bottom:1px solid #e4d8c8;flex-wrap:wrap}
+header h1{font-size:22px;margin:0;font-weight:500}header .sub{font-family:system-ui;font-size:13px;color:#8a7663}
+button{font-family:system-ui;font-size:13px;border:1px solid #d8c9b4;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer}
+button:hover{background:#f3e9d8}.primary{background:#7a1f2b;color:#fff;border-color:#7a1f2b}.primary:hover{background:#8f2735}
+#layout{display:flex;height:calc(100vh - 57px)}
+#side{width:300px;min-width:260px;background:#fffdf8;border-right:1px solid #e4d8c8;padding:14px;overflow:auto}
+#side h2{font-size:19px;margin:2px 0 12px;font-weight:500}
+#side input[type=text],#side select{width:100%;padding:9px;border:1px solid #d8c9b4;border-radius:8px;font-family:system-ui;font-size:14px;margin:4px 0;background:#fff}
+.tabs{display:flex;margin:12px 0}.tabs button{flex:1;border-radius:0}.tabs button:first-child{border-radius:8px 0 0 8px}.tabs button:last-child{border-radius:0 8px 8px 0}
+.tabs button.on{background:#3d2c2c;color:#fff}
+.group{margin:10px 0}.ghead{display:flex;align-items:center;gap:8px;font-family:system-ui;font-size:14px;cursor:pointer;padding:6px 4px;border-radius:8px}
+.ghead:hover{background:#f3e9d8}.dot{width:11px;height:11px;border-radius:50%}.ghead .count{margin-left:auto;color:#8a7663}
+.guest{display:flex;align-items:center;gap:8px;font-family:system-ui;font-size:14px;padding:6px 8px;margin:3px 0 3px 18px;border-radius:8px;background:#faf4e8;cursor:grab}
+.guest.seated{opacity:.55}.guest .ini{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.guest .del{margin-left:auto;border:0;background:none;color:#b09a80;padding:2px 6px}
+#boardWrap{flex:1;overflow:auto;position:relative;background:#fbf7ef;background-image:radial-gradient(#ddd0ba 1.2px,transparent 1.3px);background-size:26px 26px}
+#board{position:relative;width:2400px;height:1600px}
+.table{position:absolute;cursor:move;user-select:none}
+.tbody{position:absolute;inset:44px;border:2px solid #7a1f2b;background:#fffdf8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px}
+.table.round .tbody{border-radius:50%}.table.rect .tbody{border-radius:14px}
+.table.sel .tbody{box-shadow:0 0 0 3px #d9b98a}
+.tname{font-size:17px}.tocc{font-family:system-ui;font-size:12px;color:#8a7663}
+.seat{position:absolute;width:44px;height:44px;border-radius:50%;background:#fff;border:2px solid #c9b696;display:grid;place-items:center;font-family:system-ui;font-size:12px;font-weight:700;color:#fff;cursor:pointer;transform:translate(-50%,-50%)}
+.seat.empty{background:#fff;color:#c9b696}.seat .sname{position:absolute;top:46px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:400;color:#5c4a3a;white-space:nowrap}
+#toolbar{position:absolute;top:12px;right:12px;background:#fffdf8;border:1px solid #e4d8c8;border-radius:12px;padding:10px;display:none;gap:6px;align-items:center;flex-wrap:wrap;max-width:520px;box-shadow:0 6px 24px rgba(80,55,30,.15);z-index:5}
+#toolbar.show{display:flex}#toolbar input{font-family:system-ui;padding:7px;border:1px solid #d8c9b4;border-radius:8px;width:150px}
+#hint{position:absolute;bottom:12px;left:12px;font-family:system-ui;font-size:12px;color:#8a7663;background:rgba(255,253,248,.9);padding:8px 11px;border-radius:10px;z-index:5}
+@media(max-width:820px){#layout{flex-direction:column;height:auto}#side{width:100%}#boardWrap{height:70vh}}
+@media print{#side,header .no-print,#toolbar,#hint{display:none}#layout{height:auto}#boardWrap{overflow:visible}}
+</style></head><body>
+<header><h1>💒 Plano de mesas</h1><span class="sub" id="stats"></span><span style="flex:1"></span>
+<button class="no-print" onclick="addTable('round')">＋ Mesa redonda</button>
+<button class="no-print" onclick="addTable('rect')">＋ Mesa rectangular</button>
+<button class="no-print" onclick="exportJSON()">Exportar</button>
+<button class="no-print" onclick="document.getElementById('imp').click()">Importar</button>
+<input type="file" id="imp" accept=".json" hidden>
+<button class="no-print" onclick="window.print()">Imprimir</button></header>
+<div id="layout">
+<aside id="side">
+<h2 id="title" contenteditable="true" title="Pulsa para cambiar el título">Boda de Cristina</h2>
+<button class="primary" style="width:100%;padding:11px" onclick="toggleAdd()">Añadir invitados</button>
+<div id="addBox" style="display:none">
+<input type="text" id="newNames" placeholder="Nombres, separados por comas">
+<input type="text" id="newGroup" placeholder="Grupo (ej. Primos de Cristina)" list="groupsList"><datalist id="groupsList"></datalist>
+<button class="primary" style="width:100%" onclick="addGuests()">Añadir</button></div>
+<input type="text" id="search" placeholder="Buscar invitado…" oninput="renderSide()">
+<div class="tabs"><button id="tabNot" class="on" onclick="setTab(false)">Sin sentar</button><button id="tabAll" onclick="setTab(true)">Todos</button></div>
+<div id="groups"></div>
+</aside>
+<main id="boardWrap"><div id="board"></div>
+<div id="toolbar"></div>
+<div id="hint">Arrastra las mesas para moverlas · arrastra un invitado a un asiento, o pulsa el asiento y elige · pulsa un asiento ocupado para liberar · todo se guarda en este navegador</div>
+</main></div>
+<script>
+const COLORS=['#1f6f6b','#7a1f2b','#3f5f8a','#8a5a1f','#5b4a8a','#2e7d4f','#a03a5c','#546e7a'];
+let S=JSON.parse(localStorage.getItem('bodaCristina')||'null')||{title:'Boda de Cristina',guests:[],tables:[
+{id:1,name:'Mesa presidencial',shape:'rect',x:700,y:80,seats:6,rot:0},
+{id:2,name:'Mesa 1',shape:'round',x:180,y:360,seats:8,rot:0},
+{id:3,name:'Mesa 2',shape:'round',x:560,y:360,seats:8,rot:0},
+{id:4,name:'Mesa 3',shape:'round',x:940,y:360,seats:8,rot:0}]};
+let sel=null,showAll=false,openGroups={};
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('bodaCristina',JSON.stringify(S))}
+function ini(n){return n.trim().split(/\s+/).slice(0,2).map(w=>w[0].toUpperCase()).join('')}
+function gcolor(g){let h=0;for(const c of g)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
+function seatedIds(){return new Set(S.tables.flatMap(t=>t.assign||[]).filter(Boolean))}
+function render(){save();$('title').textContent=S.title;renderSide();renderBoard();
+ const st=seatedIds().size;$('stats').textContent=st+' de '+S.guests.length+' invitados sentados · '+S.tables.length+' mesas';}
+function renderSide(){
+ const q=$('search').value.toLowerCase(),seated=seatedIds();
+ const groups={};S.guests.forEach(g=>{(groups[g.group]=groups[g.group]||[]).push(g)});
+ $('groupsList').innerHTML=Object.keys(groups).map(g=>'<option value="'+g.replace(/"/g,'&quot;')+'">').join('');
+ $('groups').innerHTML=Object.keys(groups).sort().map(gr=>{
+  const list=groups[gr],done=list.filter(g=>seated.has(g.id)).length;
+  const vis=list.filter(g=>(showAll||!seated.has(g.id))&&g.name.toLowerCase().includes(q));
+  if(q&&!vis.length)return '';
+  const open=openGroups[gr]||q;
+  return '<div class="group"><div class="ghead" onclick="openGroups[\''+gr.replace(/'/g,"\\'")+'\']=!openGroups[\''+gr.replace(/'/g,"\\'")+'\'];renderSide()">'+
+   '<span class="dot" style="background:'+gcolor(gr)+'"></span>'+gr+' '+(open?'▾':'▸')+'<span class="count">'+done+'/'+list.length+'</span></div>'+
+   (open?vis.map(g=>'<div class="guest'+(seated.has(g.id)?' seated':'')+'" draggable="true" ondragstart="event.dataTransfer.setData(\'text/plain\',\''+g.id+'\')">'+
+     '<span class="ini" style="background:'+gcolor(gr)+'">'+ini(g.name)+'</span>'+g.name+
+     '<button class="del" title="Eliminar invitado" onclick="delGuest(\''+g.id+'\')">✕</button></div>').join(''):'')+'</div>'}).join('')
+  ||'<p style="font-family:system-ui;font-size:14px;color:#8a7663">Aún no hay invitados. Añade el primer grupo arriba.</p>';
+}
+function seatPos(t,i){const w=t.shape==='round'?240:Math.max(240,t.seats*46),h=t.shape==='round'?240:170;
+ if(t.shape==='round'){const a=-Math.PI/2+i*2*Math.PI/t.seats;return[w/2+Math.cos(a)*(w/2-22),h/2+Math.sin(a)*(h/2-22),w,h]}
+ const top=Math.ceil(t.seats/2),bot=t.seats-top;
+ if(i<top)return[60+i*(w-120)/Math.max(1,top-1||1),22,w,h];
+ const j=i-top;return[60+j*(w-120)/Math.max(1,bot-1||1),h-22,w,h]}
+function renderBoard(){
+ $('board').innerHTML=S.tables.map(t=>{
+  t.assign=t.assign||[];const occ=t.assign.filter(Boolean).length;
+  const[, ,w,h]=seatPos(t,0);
+  let seats='';
+  for(let i=0;i<t.seats;i++){const[x,y]=seatPos(t,i);const gid=t.assign[i];
+   const g=S.guests.find(v=>v.id===gid);
+   seats+='<div class="seat'+(g?'':' empty')+'" style="left:'+x+'px;top:'+y+'px;'+(g?'background:'+gcolor(g.group)+';border-color:'+gcolor(g.group):'')+'"'+
+    ' ondragover="event.preventDefault()" ondrop="dropSeat(event,'+t.id+','+i+')" onclick="clickSeat(event,'+t.id+','+i+')">'+
+    (g?ini(g.name)+'<span class="sname">'+g.name.split(' ')[0]+'</span>':'')+'</div>'}
+  return '<div class="table '+t.shape+(sel===t.id?' sel':'')+'" data-id="'+t.id+'" style="left:'+t.x+'px;top:'+t.y+'px;width:'+w+'px;height:'+h+'px;transform:rotate('+(t.rot||0)+'deg)">'+
+   '<div class="tbody"><div class="tname">'+t.name+'</div><div class="tocc">'+occ+' de '+t.seats+'</div></div>'+seats+'</div>'}).join('');
+ document.querySelectorAll('.table').forEach(el=>{el.addEventListener('pointerdown',dragTable)});
+ renderToolbar();
+}
+function renderToolbar(){const t=S.tables.find(v=>v.id===sel);const tb=$('toolbar');
+ if(!t){tb.className='';return}tb.className='show';
+ tb.innerHTML='<input value="'+t.name.replace(/"/g,'&quot;')+'" onchange="renameTable(this.value)">'+
+ '<button onclick="chgSeats(-1)">−</button><span style="font-family:system-ui;font-size:13px">'+t.seats+' asientos</span><button onclick="chgSeats(1)">＋</button>'+
+ '<button onclick="chgSeats(2)">Añadir asientos al final</button>'+
+ '<button onclick="turnTable()">Girar</button><button onclick="copyTable()">Copiar</button>'+
+ '<button onclick="delTable()">Eliminar</button>'}
+function dragTable(e){if(e.target.classList.contains('seat'))return;const el=e.currentTarget,t=S.tables.find(v=>v.id==el.dataset.id);
+ sel=t.id;renderBoard();const sx=e.clientX-t.x,sy=e.clientY-t.y;
+ function mv(ev){t.x=Math.max(0,ev.clientX-sx);t.y=Math.max(0,ev.clientY-sy);el.style.left=t.x+'px';el.style.top=t.y+'px'}
+ function up(){removeEventListener('pointermove',mv);removeEventListener('pointerup',up);save()}
+ addEventListener('pointermove',mv);addEventListener('pointerup',up)}
+function dropSeat(e,tid,i){e.preventDefault();const gid=e.dataTransfer.getData('text/plain');assign(gid,tid,i)}
+function assign(gid,tid,i){S.tables.forEach(t=>{t.assign=(t.assign||[]).map(v=>v===gid?null:v)});
+ const t=S.tables.find(v=>v.id===tid);t.assign[i]=gid;render()}
+function clickSeat(e,tid,i){e.stopPropagation();const t=S.tables.find(v=>v.id===tid);t.assign=t.assign||[];
+ if(t.assign[i]){if(confirm('¿Liberar este asiento?')){t.assign[i]=null;render()}return}
+ const seated=seatedIds(),free=S.guests.filter(g=>!seated.has(g.id));
+ if(!free.length){alert('No quedan invitados sin sentar. Añade invitados en el panel de la izquierda.');return}
+ const names=free.map((g,n)=>(n+1)+'. '+g.name+' ('+g.group+')').join('\n');
+ const pick=prompt('Elige invitado por número:\n'+names);
+ const g=free[parseInt(pick)-1];if(g)assign(g.id,tid,i)}
+function addTable(shape){const id=Date.now();S.tables.push({id,name:'Mesa '+(S.tables.length+1),shape,x:300+Math.random()*400,y:200+Math.random()*300,seats:shape==='round'?8:10,rot:0,assign:[]});sel=id;render()}
+function cur(){return S.tables.find(v=>v.id===sel)}
+function renameTable(v){cur().name=v;render()}
+function chgSeats(d){const t=cur();t.seats=Math.max(2,Math.min(40,t.seats+d));t.assign=(t.assign||[]).slice(0,t.seats);render()}
+function turnTable(){const t=cur();t.rot=((t.rot||0)+90)%360;render()}
+function copyTable(){const t=cur(),c=JSON.parse(JSON.stringify(t));c.id=Date.now();c.name=t.name+' (copia)';c.x+=60;c.y+=60;c.assign=[];S.tables.push(c);sel=c.id;render()}
+function delTable(){if(confirm('¿Eliminar esta mesa? Sus invitados quedarán sin sentar.')){S.tables=S.tables.filter(v=>v.id!==sel);sel=null;render()}}
+function toggleAdd(){$('addBox').style.display=$('addBox').style.display==='none'?'block':'none'}
+function addGuests(){const names=$('newNames').value.split(',').map(s=>s.trim()).filter(Boolean);
+ const group=$('newGroup').value.trim()||'Sin grupo';
+ names.forEach(name=>S.guests.push({id:'g'+Date.now()+Math.random().toString(36).slice(2,7),name,group}));
+ openGroups[group]=true;$('newNames').value='';render()}
+function delGuest(id){S.guests=S.guests.filter(g=>g.id!==id);S.tables.forEach(t=>t.assign=(t.assign||[]).map(v=>v===id?null:v));render()}
+function setTab(all){showAll=all;$('tabAll').className=all?'on':'';$('tabNot').className=all?'':'on';renderSide()}
+function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='plano-mesas-boda.json';a.click()}
+$('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(txt=>{S=JSON.parse(txt);sel=null;render()})};
+$('title').onblur=()=>{S.title=$('title').textContent.trim()||'Boda de Cristina';document.title='Plano de mesas · '+S.title;save()};
+render();
+</script></body></html>
